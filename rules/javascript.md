@@ -1,6 +1,7 @@
 ---
 trigger: glob
 globs: "**/*.js, **/*.jsx, **/*.mjs, **/*.cjs, **/*.ts, **/*.tsx, **/*.mts, **/*.cts"
+description: "JavaScript and TypeScript import order, layout, naming, and language conventions."
 ---
 
 # JavaScript and TypeScript

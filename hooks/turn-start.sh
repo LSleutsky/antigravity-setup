@@ -9,7 +9,18 @@ set -u
 printf '{}\n'
 
 [ -n "$session_id" ] && [ "$conversation_id" = "$session_id" ] || exit 0
-prompt_sum=$(field '.lastUserInput' | cksum)
+inv_num=""
+user_input=""
+if command -v jq >/dev/null 2>&1; then
+  {
+    IFS= read -r -d '' inv_num || true
+    IFS= read -r -d '' user_input || true
+  } < <(jq -j '[(.invocationNum // 0), (.lastUserInput // "")] | map(tostring + "\u0000") | add' <<<"$input" 2>/dev/null || true)
+fi
+if [ "${inv_num:-0}" -gt 0 ] && [ -f "$state-prompt-$session_id" ]; then
+  exit 0
+fi
+prompt_sum=$(printf '%s' "$user_input" | cksum)
 [ "$(cat "$state-prompt-$session_id" 2>/dev/null)" != "$prompt_sum" ] || exit 0
 
 rm -f "$state"-*-"$session_id"
@@ -21,4 +32,5 @@ if [ -n "$project_dir" ] && root=$(git -C "$project_dir" rev-parse --show-toplev
       printf 'U\t%s\t%s\n' "$(grep -Ic '' "$root/$path" 2>/dev/null)" "$path"
     done
   } >"$state-snapshot-$session_id"
+  git -C "$root" diff -U0 HEAD -- >"$state-diff-$session_id" 2>/dev/null || true
 fi

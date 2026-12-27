@@ -1,6 +1,6 @@
 ---
-trigger: glob
-globs: "**/*.html, **/*.css, **/*.scss, **/*.tsx, **/*.jsx, **/*.vue, **/*.svelte, **/*.astro"
+trigger: model_decision
+description: "Modern native Web DOM and CSS platform features. Apply when building web HTML, CSS, or browser UI; do not apply to React Native."
 ---
 
 # Web platform

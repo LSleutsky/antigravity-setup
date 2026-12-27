@@ -1,6 +1,6 @@
 ---
-trigger: glob
-globs: "**/*.tsx, **/*.jsx, **/*.html, **/*.vue, **/*.svelte, **/*.astro"
+trigger: model_decision
+description: "Web DOM accessibility (WCAG 2.2 AA). Apply when creating or editing web HTML, JSX, TSX, Vue, Svelte, or Astro UI; do not apply to React Native."
 ---
 
 # Accessibility (web)

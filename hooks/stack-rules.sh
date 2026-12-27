@@ -7,19 +7,34 @@ set -u
 
 stacks="$(cd "$(dirname "$0")/.." && pwd)/stacks"
 
-# Root, the launch directory, and every tracked workspace package, so monorepos are covered.
+# Root, the launch directory, and every tracked workspace package, so monorepos and polyglot repos are covered from any subdir.
 manifests=()
 repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 [ -f "$repo_root/package.json" ] && manifests+=("$repo_root/package.json")
-[ -f package.json ] && manifests+=("$PWD/package.json")
+[ "$PWD" != "$repo_root" ] && [ -f "$PWD/package.json" ] && manifests+=("$PWD/package.json")
 while IFS= read -r manifest; do
-  [ -n "$manifest" ] && manifests+=("$PWD/$manifest")
-done < <(git ls-files -- '*/package.json' 2>/dev/null)
+  [ -n "$manifest" ] && [ -f "$repo_root/$manifest" ] && manifests+=("$repo_root/$manifest")
+done < <(git -C "$repo_root" ls-files -- '*/package.json' 2>/dev/null)
 
 dependencies=""
 [ "${#manifests[@]}" -gt 0 ] && dependencies=$(jq -r '(.dependencies // {}) + (.devDependencies // {}) + (.peerDependencies // {}) | keys[]' "${manifests[@]}" 2>/dev/null | sort -u)
-# Cargo lists every workspace member's dependencies; --no-deps and --offline keep it fast and off the network.
-dependencies="${dependencies}"$'\n'"$(cargo metadata --no-deps --offline --format-version 1 2>/dev/null | jq -r '.packages[].dependencies[].name' 2>/dev/null)"
+
+# Cargo lists every workspace member's dependencies; discover workspaces anywhere in the repo, offline and fast.
+if command -v cargo >/dev/null 2>&1; then
+  cargo_manifests=()
+  while IFS= read -r manifest; do
+    [ -n "$manifest" ] && [ -f "$repo_root/$manifest" ] && cargo_manifests+=("$repo_root/$manifest")
+  done < <(git -C "$repo_root" ls-files -- 'Cargo.toml' '*/Cargo.toml' 2>/dev/null)
+  [ "${#cargo_manifests[@]}" -eq 0 ] && [ -f "$PWD/Cargo.toml" ] && cargo_manifests+=("$PWD/Cargo.toml")
+  if [ "${#cargo_manifests[@]}" -gt 0 ]; then
+    cargo_deps=$(for manifest in "${cargo_manifests[@]}"; do
+      cargo locate-project --workspace --manifest-path "$manifest" --message-format plain 2>/dev/null
+    done | sort -u | while IFS= read -r ws; do
+      [ -n "$ws" ] && cargo metadata --no-deps --offline --format-version 1 --manifest-path "$ws" 2>/dev/null | jq -r '.packages[].dependencies[].name' 2>/dev/null
+    done)
+    [ -n "$cargo_deps" ] && dependencies="${dependencies}"$'\n'"${cargo_deps}"
+  fi
+fi
 has() { printf '%s\n' "$dependencies" | grep -qxF -- "$1"; }
 
 selected=()

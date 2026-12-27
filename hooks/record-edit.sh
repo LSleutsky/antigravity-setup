@@ -5,10 +5,6 @@ set -u
 
 file_path=$(field '.toolCall.args.Path')
 if [ -n "$session_id" ] && [ -n "$file_path" ]; then
-  case "$file_path" in
-    /*) ;;
-    *) file_path="$project_dir/$file_path" ;;
-  esac
-  printf '%s\n' "$file_path" >>"$state-edits-$session_id"
+  printf '%s\n' "$(normalize_path "$file_path")" >>"$state-edits-$session_id"
 fi
 printf '{}\n'

@@ -1,6 +1,7 @@
 ---
 trigger: glob
 globs: "**/*.tsx, **/*.jsx"
+description: "React component, effect, form, state, performance, and feature-folder conventions."
 ---
 
 # React

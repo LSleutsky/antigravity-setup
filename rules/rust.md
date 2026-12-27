@@ -1,6 +1,7 @@
 ---
 trigger: glob
 globs: "**/*.rs"
+description: "Rust ownership, error handling, performance, unsafe/concurrency, lint, and test conventions."
 ---
 
 # Rust

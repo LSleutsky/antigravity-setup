@@ -56,30 +56,30 @@ Writes to `~/.gemini`.
 ## What loads when
 
 - `AGENTS.md`: every session. The working agreement.
-- `rules/*.md`: when Antigravity works with a file their `globs` match.
-- `stacks/*.md`: at session start, chosen from `package.json` and `Cargo.toml` dependencies, every workspace in a monorepo.
+- `rules/*.md`: language/test rules load when Antigravity works with matching `globs`; domain rules (`security.md`, web `accessibility.md`, `web-platform.md`) use `trigger: model_decision` so they load only when relevant and never collide with React Native or unrelated filenames.
+- `stacks/*.md`: at session start, chosen from `package.json` and `Cargo.toml` dependencies across the repo, including nested workspaces.
 - `~/.gemini/setup/context/<repo>.md`: at session start, written by `/map` and `/note`.
 - Skills: only when you type `/<name>`. Every skill is `disable-model-invocation: true`. Google documents that field on its [plugin page](https://antigravity.google/docs/build-plugins/), not on its skills page, so check 8 under "Verify" confirms it for skills installed this way.
-- Agents: when a skill or you name one. `explorer`, `runner`, `researcher`, `reviewer`, `architect`, `docwriter`, `pr-writer`. `reviewer` and `architect` use the `pro` model tier, the rest `flash`.
+- Agents: when a skill or you name one. `explorer`, `runner`, `researcher`, `reviewer`, `architect`, `docwriter`, `pr-writer`. `reviewer` and `architect` use `pro`, `docwriter` uses `inherit`, `runner` uses `flash_lite`, and the rest use `flash`.
 
 Antigravity also reads `~/.agents/skills`, where codex-setup installs. These 12 skills have the same names, and for a shared name Antigravity uses the copy in `~/.gemini/config/skills`, so the Codex versions stay hidden here and Codex is unaffected. A skill added to codex-setup alone would show up in Antigravity.
 
 ## Hooks
 
 - **Session start** (`session-context.sh`): inject the repo's context file and its framework rules.
-- **Each prompt** (`turn-start.sh`): snapshot the repo.
+- **Each prompt** (`turn-start.sh`): snapshot the repo and baseline diff at turn start (`invocationNum == 0`).
 - **Before a shell command** (`bash-guard.sh`), including text typed into a running one:
   - Denies any use of env and credential files.
   - Denies staging, stashing, committing, merging, pulling, and pushing, in any form.
   - Denies commands that ask for a password (`sudo`, `pkexec`).
-  - Denies shell writes to lockfiles, migrations, `.git/`, and Antigravity's `hooks.json` and `settings.json`.
-  - Asks before dependency installs and publishes, `rm -r`, `find -delete`, and `git reset`, `clean`, `restore`, `rebase`, `checkout --`, `checkout .`, `branch -D`, and `tag -d`.
+  - Denies shell writes to lockfiles, migrations, `.git/`, and Antigravity's config files (`hooks.json`, `settings.json`, `mcp_config.json`, discovery manifests).
+  - Asks before dependency installs and publishes (`npm`, `pnpm`, `yarn`, `bun`, `vp`, `pip`, `uv`, `poetry`, `cargo`, `go`), `rm -r`, `find -delete`, and `git reset`, `clean`, `restore`, `rebase`, `checkout --`, `checkout .`, `branch -D`, and `tag -d`.
 - **Before a file is read or written** (`file-guard.sh`):
   - Denies reading or writing env, key, and credential files.
-  - Denies writing lockfiles, `.git/`, `hooks.json`, and `settings.json`.
+  - Denies writing lockfiles, `.git/`, and Antigravity's config files.
   - Asks before a migration, the installed setup, and anything outside the working directories.
-- **After an edit** (`record-edit.sh`): record the file.
-- **Turn end** (`stop-check.sh`): lint, format, and typecheck everything the turn changed, by file tool or shell (rustfmt and clippy for Rust). Holds the turn to 150 added lines, 8 files, and fewer than 3 new files. Scans added lines for non-ASCII, empty catches, debug output, suppressions, `any`, `as unknown as`, focused or skipped tests, narrating comments, commented-out code, new `TODO`, `FIXME`, or `XXX`, `todo!` or `unimplemented!`, Tailwind classes removed in v4, and removed assertions. A failure holds the turn at most twice; the second time, the reply must end with a warning that the last fix was not re-checked.
+- **After an edit** (`record-edit.sh`): record the normalized file path.
+- **Turn end** (`stop-check.sh`): runs the slop scan before formatting against only the lines added this turn (subtracting the turn-start baseline diff), then formats, lints, and typechecks everything the turn changed, scoped to changed monorepo packages and changed Rust crates (`rustfmt` and `cargo clippy -p`). Holds non-test additions to 150 net-positive added lines, 8 files, and fewer than 3 new files (test files and net-negative refactors are never penalized). Scans added lines for AI typographic punctuation (and non-ASCII in prose), empty catches, debug output, suppressions, `any`, `as unknown as`, focused or skipped tests, narrating comments, commented-out code, new `TODO`, `FIXME`, or `XXX`, `todo!` or `unimplemented!`, Tailwind classes removed in v4, and removed test assertions. A failure holds the turn at most twice; the second time, the reply must end with a warning that the last fix was not re-checked.
 
 Antigravity ignores a hook that fails, so a guard that cannot do its job, for example because `jq` is missing, denies the call instead of failing.
 

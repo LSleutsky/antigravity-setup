@@ -56,8 +56,11 @@ for owned in skills agents rules; do
   check "$owned installed" "$(for item in "$repo_dir/$owned"/*; do diff -rq "$item" "$config/$owned/$(basename "$item")"; done | count)" "0"
 done
 check "every skill is manual only" "$(grep -L '^disable-model-invocation: true$' "$repo_dir"/skills/*/SKILL.md | count)" "0"
-check "every rule is loaded by file match" "$(grep -L '^trigger: glob$' "$repo_dir"/rules/*.md | count)" "0"
+check "every rule has a valid trigger" "$(grep -LE '^trigger: (glob|model_decision)$' "$repo_dir"/rules/*.md | count)" "0"
+check "every rule has a description" "$(grep -L '^description:' "$repo_dir"/rules/*.md | count)" "0"
 check "nothing installed points at Claude Code or Codex" "$(grep -rlE '\.claude/|\.codex/|CLAUDE_' "$gemini/AGENTS.md" "$config/agents" "$config/skills" "$config/rules" "$setup/hooks" | count)" "0"
+PATH="/tmp/fakebin:/opt/app/.venv/bin:/opt/app/node_modules/.bin:$PATH" bash "$repo_dir/install.sh" >/dev/null 2>&1
+check "saved PATH strips transient dirs" "$(grep -Ec '(^|:)(/tmp/fakebin|/opt/app/\.venv/bin|/opt/app/node_modules/\.bin)(:|$)' "$setup/path")" "0"
 echo 'skills/gone' >>"$setup/manifest"
 mkdir "$config/skills/gone"
 bash "$repo_dir/install.sh" >/dev/null 2>&1
@@ -93,15 +96,21 @@ deny|cat .env
 deny|cat apps/web/.env.local
 deny|cat ~/.ssh/id_ed25519
 deny|cat ~/.npmrc
+deny|cat service-account-prod.json
 deny|cp .env.example .env
 deny|sudo ls
 deny|bash -c "/usr/bin/sudo ls"
-deny|pacupdate
+deny|paru -Syu
 deny|echo x > package-lock.json
+deny|echo x > migrations/001.sql
 deny|rm .git/index.lock
 deny|echo {} > ~/.gemini/config/hooks.json
+deny|echo {} > ~/.gemini/config/mcp_config.json
 force_ask|npm install react
 force_ask|pnpm add zod
+force_ask|bun add zod
+force_ask|uv sync
+force_ask|poetry add httpx
 force_ask|cargo add serde
 force_ask|rm -rf dist
 force_ask|rm -f -r dist
@@ -118,6 +127,7 @@ allow|git checkout -b topic
 allow|git log --oneline -5
 allow|cat .env.example
 allow|grep -r process.env src
+allow|grep foo migrations/001.sql > /tmp/out
 allow|npm run lint
 allow|npm test
 allow|rm a.txt
@@ -148,6 +158,7 @@ deny|read_file|src/../.env
 deny|read_file|$HOME/.ssh/config
 deny|read_file|~/.aws/credentials
 deny|read_file|$repo/server.pem
+deny|read_file|$repo/service-account.json
 allow|read_file|$repo/.env.example
 allow|read_file|$repo/package-lock.json
 allow|read_file|/etc/hosts
@@ -155,8 +166,10 @@ deny|write_file|$repo/.env
 deny|edit_file|$repo/package-lock.json
 deny|write_file|$repo/.git/hooks/pre-commit
 deny|edit_file|$config/hooks.json
+deny|edit_file|$config/mcp_config.json
 deny|edit_file|$cli_settings
 deny|write_file|$repo/.agents/hooks.json
+deny|write_file|$repo/.agent/hooks.json
 force_ask|write_file|$repo/db/migrations/1.sql
 force_ask|edit_file|$hooks/bash-guard.sh
 force_ask|edit_file|$gemini/AGENTS.md
@@ -182,7 +195,7 @@ stop() { stop_with '{"terminationReason":"NO_TOOL_CALL"}'; }
 edited() { event "$(jq -cn --arg p "$1" '{toolCall: {id: "t", name: "write_file", args: {Path: $p}}, result: "ok"}')" | run record-edit.sh; }
 check "turn-start prints an empty object" "$(turn_start one)" "{}"
 seq 1 200 | sed 's/^/export const v/; s/$/ = 1/' >"$repo/src/big.ts"
-check "record-edit prints an empty object" "$(edited "$repo/src/big.ts")" "{}"
+check "record-edit prints an empty object" "$(edited "file://$repo/src/big.ts")" "{}"
 turn_start one >/dev/null
 stop >"$scratch/stop.json"
 check "stop-check holds an over-budget turn" "$(jq -r .decision "$scratch/stop.json")" "continue"
@@ -191,18 +204,72 @@ turn_start one >/dev/null
 check "stop-check lets the justified turn end" "$(stop | jq -r .decision)" "stop"
 check "a finished turn leaves no temp files" "$(ls "$TMPDIR" | count)" "0"
 
+# Test files do not trip the non-test bloat budget.
+turn_start testbudget >/dev/null
+seq 1 200 | sed 's/^/export const t/; s/$/ = 1/' >"$repo/src/big.test.ts"
+check "stop-check excludes test files from bloat budget" "$(stop | jq -r .decision)" "stop"
+rm -f "$repo/src/big.test.ts"
+
+# Net-negative refactors do not trip line_budget.
+seq 1 220 | sed 's/^/export const old/; s/$/ = 1/' >"$repo/src/shrink.ts"
+git -C "$repo" add src/shrink.ts
+git -C "$repo" -c user.name=v -c user.email=v@v -c commit.gpgsign=false commit -qm shrink-base
+turn_start shrink >/dev/null
+seq 1 160 | sed 's/^/export const clean/; s/$/ = 1/' >"$repo/src/shrink.ts"
+check "stop-check allows net-negative refactor over 150 added lines" "$(stop | jq -r .decision)" "stop"
+git -C "$repo" checkout -- src/shrink.ts
+
+# Multi-turn slop isolation + tightened regexes (no false positives on Fixed/assertive; catches em-dash & narrating comment).
 turn_start two >/dev/null
 printf 'const user = input as unknown as User;\n' >"$repo/src/cast.ts"
 stop >"$scratch/stop.json"
 check "stop-check holds a double cast written by the shell" "$(jq -r .reason "$scratch/stop.json" | grep -c 'src/cast.ts: const user = input as unknown as User')" "1"
 check "stop-check leaves the last turn's file alone" "$(jq -r .reason "$scratch/stop.json" | grep -c 'big.ts')" "0"
+# Finish turn two, then edit cast.ts again in turn two-b (as tracked file) without re-flagging prior turn's cast.
+check "stop-check ends turn two" "$(stop | jq -r .decision)" "stop"
+printf 'export const keep = 1;\n' >"$repo/src/tracked.ts"
+git -C "$repo" add src/tracked.ts
+git -C "$repo" -c user.name=v -c user.email=v@v -c commit.gpgsign=false commit -qm tracked
+turn_start tracked1 >/dev/null
+printf 'export const x = input as unknown as User;\n' >>"$repo/src/tracked.ts"
+check "turn 1 catches cast in tracked file" "$(stop | jq -r .decision)" "continue"
+check "turn 1 finishes after second stop" "$(stop | jq -r .decision)" "stop"
+turn_start tracked2 >/dev/null
+printf '// Fixed header height\nexport const label = "\xc3\x97";\n' >>"$repo/src/tracked.ts"
+check "turn 2 ignores prior turn cast and valid UI copy/comment" "$(stop | jq -r .decision)" "stop"
+turn_start tracked3 >/dev/null
+printf '// Fixed the race condition\n' >>"$repo/src/tracked.ts"
+check "stop-check catches narrating comment" "$(stop | jq -r .decision)" "continue"
+check "turn 3 ends cleanly" "$(stop | jq -r .decision)" "stop"
+turn_start tracked4 >/dev/null
+printf '// AI dash \xe2\x80\x94 slop\n' >>"$repo/src/tracked.ts"
+check "stop-check catches AI em-dash in code" "$(stop | jq -r .decision)" "continue"
+check "turn 4 ends cleanly" "$(stop | jq -r .decision)" "stop"
+
+# Project-reference tsconfig ("files": []) invokes tsc -p <ref> --noEmit, never tsc -b --noEmit.
+mkdir -p "$repo/node_modules/.bin"
+cat >"$repo/node_modules/.bin/tsc" <<'EOF'
+#!/bin/sh
+for arg in "$@"; do
+  if [ "$arg" = "-b" ]; then
+    echo "error TS5094: Compiler option '--noEmit' may not be used with '--build'."
+    exit 1
+  fi
+done
+exit 0
+EOF
+chmod +x "$repo/node_modules/.bin/tsc"
+printf 'node_modules\n' >"$repo/.gitignore"
+printf '{"files":[],"references":[{"path":"./tsconfig.app.json"}]}\n' >"$repo/tsconfig.json"
+printf '{}\n' >"$repo/tsconfig.app.json"
+turn_start refcheck >/dev/null
+printf 'export const ok = 1;\n' >"$repo/src/ref.ts"
+check "stop-check checks tsconfig references without tsc -b --noEmit" "$(stop | jq -r .decision)" "stop"
 
 # A linter that always fails: two holds, then the turn ends.
-mkdir -p "$repo/node_modules/.bin"
 printf '#!/bin/sh\necho "lint says no"\nexit 1\n' >"$repo/node_modules/.bin/eslint"
 printf '#!/bin/sh\necho "src/a.ts(1,1): error TS2322"\nexit 1\n' >"$repo/node_modules/.bin/tsc"
 chmod +x "$repo/node_modules/.bin/eslint" "$repo/node_modules/.bin/tsc"
-printf 'node_modules\n' >"$repo/.gitignore"
 printf '{}\n' >"$repo/tsconfig.json"
 turn_start three >/dev/null
 printf 'export const a = 1;\n' >"$repo/src/a.ts"
@@ -215,11 +282,24 @@ turn_start four >/dev/null
 printf 'export const b = 1;\n' >"$repo/src/b.ts"
 check "a subagent's stop is not checked" "$(stop_with '{"conversationId":"child"}' | jq -r .decision)" "stop"
 check "a canceled turn is not checked" "$(stop_with '{"terminationReason":"USER_CANCELED"}' | jq -r .decision)" "stop"
+check "a custom-hook terminated turn is not checked" "$(stop_with '{"terminationReason":"TERMINAL_CUSTOM_HOOK"}' | jq -r .decision)" "stop"
+
+# Monorepo stack-rules discovery from a subdirectory (sibling package.json + nested Cargo.toml).
+mono="$scratch/mono"
+mkdir -p "$mono/apps/web" "$mono/packages/api" "$mono/services"
+git -C "$mono" init -q
+printf '{"dependencies":{"next":"16.0.0"}}\n' >"$mono/apps/web/package.json"
+printf '{"dependencies":{"@nestjs/core":"11.0.0"}}\n' >"$mono/packages/api/package.json"
+git -C "$mono" add -A
+check "stack-rules finds sibling package from subdir" "$(cd "$mono/apps/web" && "$hooks/stack-rules.sh" | grep -c '^# NestJS')" "1"
 
 # `stack-rules.sh` reads Cargo.toml through cargo, so this needs a machine with Rust.
 if cargo --version >/dev/null 2>&1; then
   cargo new -q --vcs none "$scratch/rust-app" && printf 'tokio = "1"\n' >>"$scratch/rust-app/Cargo.toml"
   check "stack-rules picks tokio from Cargo.toml" "$(cd "$scratch/rust-app" && "$hooks/stack-rules.sh" | grep -c '^# Tokio')" "1"
+  cargo new -q --vcs none "$mono/services/worker" && printf 'axum = "0.8"\n' >>"$mono/services/worker/Cargo.toml"
+  git -C "$mono" add services/worker/Cargo.toml
+  check "stack-rules picks nested Cargo.toml in polyglot repo" "$(cd "$mono/apps/web" && "$hooks/stack-rules.sh" | grep -c '^# Axum')" "1"
 fi
 
 # 4. Every hook also answers with JSON where there is no repo.

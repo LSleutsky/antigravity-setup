@@ -1,6 +1,7 @@
 ---
 trigger: glob
 globs: "**/*.test.ts, **/*.test.tsx, **/*.test.js, **/*.test.jsx, **/*.test.mts, **/*.test.cts, **/*.spec.ts, **/*.spec.tsx, **/*.spec.js, **/*.spec.jsx, **/*.spec.mts, **/*.spec.cts, **/__tests__/**"
+description: "Behavior-focused unit/component testing and Testing Library conventions."
 ---
 
 # Tests

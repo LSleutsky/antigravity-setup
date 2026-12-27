@@ -1,6 +1,6 @@
 ---
-trigger: glob
-globs: "**/*auth*, **/*auth*/**, **/*Auth*, **/*Auth*/**, **/*session*, **/*session*/**, **/*Session*, **/*Session*/**, **/*token*, **/*token*/**, **/*Token*, **/*Token*/**, **/*cookie*, **/*cookie*/**, **/*Cookie*, **/*Cookie*/**, **/*login*, **/*login*/**, **/*Login*, **/*Login*/**, **/*signin*, **/*signin*/**, **/*signIn*, **/*signIn*/**, **/*Signin*, **/*Signin*/**, **/*SignIn*, **/*SignIn*/**, **/*jwt*, **/*jwt*/**, **/*Jwt*, **/*Jwt*/**, **/*JWT*, **/*JWT*/**, **/*password*, **/*password*/**, **/*Password*, **/*Password*/**, **/*credential*, **/*credential*/**, **/*Credential*, **/*Credential*/**, **/*middleware*, **/*middleware*/**, **/*Middleware*, **/*Middleware*/**, **/*guard*, **/*guard*/**, **/*Guard*, **/*Guard*/**, **/*proxy*, **/*proxy*/**, **/*Proxy*, **/*Proxy*/**, **/*passkey*, **/*passkey*/**, **/*Passkey*, **/*Passkey*/**"
+trigger: model_decision
+description: "Apply when implementing or editing authentication, sessions, cookies, JWTs, OAuth, CSRF, authorization, passwords, passkeys, redirects from input, or server-side fetches of input URLs."
 ---
 
 # Security (auth, sessions, tokens)

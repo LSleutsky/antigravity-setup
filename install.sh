@@ -43,7 +43,7 @@ merged_settings=$(json_or_empty "$cli_settings" | jq --argjson new "$new_rules" 
 # A folder of its own for every run: into a shared one, cp would write through a link that the earlier run backed up.
 backup=$(mktemp -d "$backups/$(date +%Y%m%d-%H%M%S).XXXXXX")
 for owned in AGENTS.md config/hooks.json config/skills config/agents config/rules antigravity-cli/settings.json setup; do
-  [ ! -e "$gemini/$owned" ] || { mkdir -p "$backup/$(dirname "$owned")" && cp -R "$gemini/$owned" "$backup/$owned"; }
+  [ ! -e "$gemini/$owned" ] || { mkdir -p "$backup/$(dirname "$owned")" && cp -RP "$gemini/$owned" "$backup/$owned"; }
 done
 find "$backups" -mindepth 1 -maxdepth 1 -type d | sort -r | tail -n +6 | while IFS= read -r old_backup; do
   rm -rf "$old_backup"
@@ -60,9 +60,10 @@ if [ -f "$manifest" ]; then
 fi
 
 rm -rf "$setup/hooks" "$setup/stacks"
-cp -R "$repo_dir/hooks" "$repo_dir/stacks" "$setup/"
+cp -RP "$repo_dir/hooks" "$repo_dir/stacks" "$setup/"
 chmod +x "$setup"/hooks/*.sh
-printf '%s\n' "$PATH" >"$setup/path"
+clean_path=$(printf '%s' "$PATH" | tr ':' '\n' | grep -Ev '(^/tmp(/|$)|^/private/tmp(/|$)|/\.?venv/bin$|/node_modules/\.bin$)' | paste -sd ':' -)
+printf '%s\n' "${clean_path:-$PATH}" >"$setup/path"
 
 # Omarchy links AGENTS.md to the file every agent shares; cp would write through a link and overwrite its target.
 [ ! -L "$gemini/AGENTS.md" ] || rm -f "$gemini/AGENTS.md"
