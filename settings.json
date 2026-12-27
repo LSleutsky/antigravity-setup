@@ -1,0 +1,32 @@
+{
+  "permissions": {
+    "allow": [
+      "read_file(~/.gemini/AGENTS.md)",
+      "read_file(~/.gemini/config/rules)",
+      "read_file(~/.gemini/setup)",
+      "write_file(~/.gemini/setup/context)",
+      "write_file(~/.gemini/setup/worklogs)",
+      "write_file(~/.gemini/setup/docs)"
+    ],
+    "deny": [
+      "command(git add)",
+      "command(git stage)",
+      "command(git rm)",
+      "command(git mv)",
+      "command(git stash)",
+      "command(git commit)",
+      "command(git push)",
+      "command(gh pr merge)",
+      "command(sudo)",
+      "command(pkexec)",
+      "read_file(~/.ssh)",
+      "read_file(~/.aws)",
+      "read_file(~/.git-credentials)",
+      "read_file(~/.config/gh/hosts.yml)",
+      "read_file(~/.docker/config.json)",
+      "read_file(~/.kube/config)",
+      "read_file(~/.npmrc)",
+      "read_file(~/.netrc)"
+    ]
+  }
+}
