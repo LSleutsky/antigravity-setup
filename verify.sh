@@ -235,14 +235,14 @@ printf 'export const x = input as unknown as User;\n' >>"$repo/src/tracked.ts"
 check "turn 1 catches cast in tracked file" "$(stop | jq -r .decision)" "continue"
 check "turn 1 finishes after second stop" "$(stop | jq -r .decision)" "stop"
 turn_start tracked2 >/dev/null
-printf '// Fixed header height\nexport const label = "\xc3\x97";\n' >>"$repo/src/tracked.ts"
+printf '// Fixed header height\nexport const label = "\303\227";\n' >>"$repo/src/tracked.ts"
 check "turn 2 ignores prior turn cast and valid UI copy/comment" "$(stop | jq -r .decision)" "stop"
 turn_start tracked3 >/dev/null
 printf '// Fixed the race condition\n' >>"$repo/src/tracked.ts"
 check "stop-check catches narrating comment" "$(stop | jq -r .decision)" "continue"
 check "turn 3 ends cleanly" "$(stop | jq -r .decision)" "stop"
 turn_start tracked4 >/dev/null
-printf '// AI dash \xe2\x80\x94 slop\n' >>"$repo/src/tracked.ts"
+printf '// AI dash \342\200\224 slop\n' >>"$repo/src/tracked.ts"
 check "stop-check catches AI em-dash in code" "$(stop | jq -r .decision)" "continue"
 check "turn 4 ends cleanly" "$(stop | jq -r .decision)" "stop"
 

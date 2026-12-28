@@ -62,7 +62,7 @@ fi
 rm -rf "$setup/hooks" "$setup/stacks"
 cp -RP "$repo_dir/hooks" "$repo_dir/stacks" "$setup/"
 chmod +x "$setup"/hooks/*.sh
-clean_path=$(printf '%s' "$PATH" | tr ':' '\n' | grep -Ev '(^/tmp(/|$)|^/private/tmp(/|$)|/\.?venv/bin$|/node_modules/\.bin$)' | paste -sd ':' -)
+clean_path=$(printf '%s' "$PATH" | tr ':' '\n' | { grep -Ev '(^/tmp(/|$)|^/private/tmp(/|$)|/\.?venv/bin$|/node_modules/\.bin$)' || true; } | paste -s -d ':' -)
 printf '%s\n' "${clean_path:-$PATH}" >"$setup/path"
 
 # Omarchy links AGENTS.md to the file every agent shares; cp would write through a link and overwrite its target.

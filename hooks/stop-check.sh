@@ -171,7 +171,7 @@ diff_lines() {
 if [ ! -f "$slop_fired" ]; then
   forbidden=""
   structure=""
-  ai_punct=$(printf '\xe2\x80\x94|\xe2\x80\x93|\xe2\x80\x98|\xe2\x80\x99|\xe2\x80\x9c|\xe2\x80\x9d|\xe2\x80\xa6|\xc2\xa0')
+  ai_punct=$(printf '\342\200\224|\342\200\223|\342\200\230|\342\200\231|\342\200\234|\342\200\235|\342\200\246|\302\240')
   while IFS=$'\t' read -r _ _ new path; do
     [ -f "$path" ] || continue
     case "$path" in *package-lock.json | *pnpm-lock.yaml | *yarn.lock | *bun.lock | *bun.lockb | *Cargo.lock | *go.sum | *uv.lock | *poetry.lock) continue ;; esac
