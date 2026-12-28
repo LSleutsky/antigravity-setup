@@ -234,9 +234,13 @@ turn_start tracked1 >/dev/null
 printf 'export const x = input as unknown as User;\n' >>"$repo/src/tracked.ts"
 check "turn 1 catches cast in tracked file" "$(stop | jq -r .decision)" "continue"
 check "turn 1 finishes after second stop" "$(stop | jq -r .decision)" "stop"
+git -C "$repo" config diff.mnemonicPrefix true
+git -C "$repo" config diff.noprefix true
 turn_start tracked2 >/dev/null
 printf '// Fixed header height\nexport const label = "\303\227";\n' >>"$repo/src/tracked.ts"
 check "turn 2 ignores prior turn cast and valid UI copy/comment" "$(stop | jq -r .decision)" "stop"
+git -C "$repo" config --unset diff.mnemonicPrefix
+git -C "$repo" config --unset diff.noprefix
 turn_start tracked3 >/dev/null
 printf '// Fixed the race condition\n' >>"$repo/src/tracked.ts"
 check "stop-check catches narrating comment" "$(stop | jq -r .decision)" "continue"

@@ -27,10 +27,10 @@ rm -f "$state"-*-"$session_id"
 printf '%s\n' "$prompt_sum" >"$state-prompt-$session_id"
 if [ -n "$project_dir" ] && root=$(git -C "$project_dir" rev-parse --show-toplevel 2>/dev/null); then
   {
-    git -C "$root" diff --numstat HEAD -- 2>/dev/null
+    git -C "$root" -c core.quotepath=false -c diff.relative=false diff --no-ext-diff --no-textconv --no-color --numstat HEAD -- 2>/dev/null
     git -C "$root" ls-files --others --exclude-standard | while IFS= read -r path; do
       printf 'U\t%s\t%s\n' "$(grep -Ic '' "$root/$path" 2>/dev/null)" "$path"
     done
   } >"$state-snapshot-$session_id"
-  git -C "$root" diff -U0 HEAD -- >"$state-diff-$session_id" 2>/dev/null || true
+  git -C "$root" -c core.quotepath=false -c diff.mnemonicPrefix=false -c diff.noprefix=false -c diff.relative=false diff --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ -U0 HEAD -- >"$state-diff-$session_id" 2>/dev/null || true
 fi
