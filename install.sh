@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Builds the Antigravity setup in ~/.gemini from this repo. Run after cloning, and again after any change here.
+# Builds the read-only Antigravity architecture-adversary setup in ~/.gemini from this repo.
+# Run after cloning, and again after any change here.
 #
 # Owned by this repo, replaced every run:
 #   1. ~/.gemini/AGENTS.md
-#   2. ~/.gemini/config/skills/<name>, agents/<name>.md and rules/<name>.md for every name in this repo
+#   2. ~/.gemini/config/skills/<name> for every skill in this repo (and removes previously installed repo skills, agents, and rules)
 #   3. The "setup" entry of ~/.gemini/config/hooks.json
 #   4. This repo's rules in permissions.allow and permissions.deny of ~/.gemini/antigravity-cli/settings.json
-#   5. ~/.gemini/setup/hooks/, stacks/, path (the PATH this ran with) and settings.json (the rules last installed)
+#   5. ~/.gemini/setup/hooks/, rules/, stacks/, path (the PATH this ran with) and settings.json (the rules last installed)
 #
 # Machine-local, never touched:
-#   1. ~/.gemini/setup/context/, worklogs/ and docs/ (written by /map, /note, /log, /design-doc)
-#   2. Any skill, agent or rule not from this repo, and every other entry of hooks.json
-#   3. Every other key and permission rule in settings.json, and everything else in ~/.gemini
+#   1. Any skill, agent, or rule not installed by this repo, and every other entry of hooks.json
+#   2. Every other key and permission rule in settings.json, and everything else in ~/.gemini
 
 set -eu
 
@@ -26,7 +26,7 @@ manifest="$setup/manifest"
 command -v jq >/dev/null 2>&1 || { echo "jq is required. Install it and rerun." >&2; exit 1; }
 command -v git >/dev/null 2>&1 || { echo "git is required. Install it and rerun." >&2; exit 1; }
 
-mkdir -p "$config/skills" "$config/agents" "$config/rules" "$setup/context" "$setup/worklogs" "$setup/docs" "$gemini/antigravity-cli" "$backups"
+mkdir -p "$config/skills" "$setup" "$gemini/antigravity-cli" "$backups"
 
 # Both JSON files are merged before anything is replaced, so a file jq cannot merge stops the run with the setup untouched.
 json_or_empty() { if [ -s "$1" ]; then cat "$1"; else echo '{}'; fi; }
@@ -49,7 +49,7 @@ find "$backups" -mindepth 1 -maxdepth 1 -type d | sort -r | tail -n +6 | while I
   rm -rf "$old_backup"
 done
 
-# Remove what the last run installed, so a skill, agent or rule deleted from this repo is deleted here too.
+# Remove what the last run installed, so any skill, agent, or rule deleted from this repo is deleted here too.
 if [ -f "$manifest" ]; then
   while IFS= read -r owned; do
     case "$owned" in
@@ -57,10 +57,11 @@ if [ -f "$manifest" ]; then
       skills/?* | agents/?*.md | rules/?*.md) rm -rf "${config:?}/$owned" ;;
     esac
   done <"$manifest"
+  rmdir "$config/agents" "$config/rules" 2>/dev/null || true
 fi
 
-rm -rf "$setup/hooks" "$setup/stacks"
-cp -RP "$repo_dir/hooks" "$repo_dir/stacks" "$setup/"
+rm -rf "$setup/hooks" "$setup/rules" "$setup/stacks"
+cp -RP "$repo_dir/hooks" "$repo_dir/rules" "$repo_dir/stacks" "$setup/"
 chmod +x "$setup"/hooks/*.sh
 clean_path=$(printf '%s' "$PATH" | tr ':' '\n' | { grep -Ev '(^/tmp(/|$)|^/private/tmp(/|$)|/\.?venv/bin$|/node_modules/\.bin$)' || true; } | paste -s -d ':' -)
 printf '%s\n' "${clean_path:-$PATH}" >"$setup/path"
@@ -70,13 +71,12 @@ printf '%s\n' "${clean_path:-$PATH}" >"$setup/path"
 cp "$repo_dir/AGENTS.md" "$gemini/AGENTS.md"
 
 : >"$manifest.tmp"
-for kind in skills agents rules; do
-  for item in "$repo_dir/$kind"/*; do
-    name="$kind/$(basename "$item")"
-    rm -rf "${config:?}/$name"
-    cp -R "$item" "$config/$name"
-    echo "$name" >>"$manifest.tmp"
-  done
+for item in "$repo_dir/skills"/*; do
+  [ -e "$item" ] || continue
+  name="skills/$(basename "$item")"
+  rm -rf "${config:?}/$name"
+  cp -RP "$item" "$config/$name"
+  echo "$name" >>"$manifest.tmp"
 done
 mv "$manifest.tmp" "$manifest"
 

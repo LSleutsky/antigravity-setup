@@ -1,7 +1,5 @@
 {
   "setup": {
-    "SessionStart": [{ "type": "command", "command": "~/.gemini/setup/hooks/session-context.sh", "timeout": 10 }],
-    "PreInvocation": [{ "type": "command", "command": "~/.gemini/setup/hooks/turn-start.sh", "timeout": 5 }],
     "PreToolUse": [
       {
         "matcher": "run_command|manage_task",
@@ -11,13 +9,6 @@
         "matcher": "read_file|write_file|edit_file",
         "hooks": [{ "type": "command", "command": "~/.gemini/setup/hooks/file-guard.sh", "timeout": 5 }]
       }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "write_file|edit_file",
-        "hooks": [{ "type": "command", "command": "~/.gemini/setup/hooks/record-edit.sh", "timeout": 5 }]
-      }
-    ],
-    "Stop": [{ "type": "command", "command": "~/.gemini/setup/hooks/stop-check.sh", "timeout": 180 }]
+    ]
   }
 }

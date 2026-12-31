@@ -2,23 +2,42 @@
   "permissions": {
     "allow": [
       "read_file(~/.gemini/AGENTS.md)",
-      "read_file(~/.gemini/config/rules)",
-      "read_file(~/.gemini/setup)",
-      "write_file(~/.gemini/setup/context)",
-      "write_file(~/.gemini/setup/worklogs)",
-      "write_file(~/.gemini/setup/docs)"
+      "read_file(~/.gemini/setup)"
     ],
     "deny": [
+      "write_file(*)",
       "command(git add)",
       "command(git stage)",
       "command(git rm)",
       "command(git mv)",
       "command(git stash)",
       "command(git commit)",
+      "command(git commit-tree)",
       "command(git push)",
+      "command(git merge)",
+      "command(git pull)",
+      "command(git revert)",
+      "command(git cherry-pick)",
+      "command(git am)",
+      "command(git apply)",
+      "command(git update-index)",
+      "command(git reset)",
+      "command(git clean)",
+      "command(git restore)",
+      "command(git rebase)",
+      "command(git checkout)",
+      "command(git switch)",
       "command(gh pr merge)",
       "command(sudo)",
+      "command(sudoedit)",
       "command(pkexec)",
+      "command(su)",
+      "command(doas)",
+      "command(run0)",
+      "command(passwd)",
+      "command(chsh)",
+      "command(paru)",
+      "command(yay)",
       "read_file(~/.ssh)",
       "read_file(~/.aws)",
       "read_file(~/.git-credentials)",
@@ -26,7 +45,10 @@
       "read_file(~/.docker/config.json)",
       "read_file(~/.kube/config)",
       "read_file(~/.npmrc)",
-      "read_file(~/.netrc)"
+      "read_file(~/.netrc)",
+      "read_file(~/.pypirc)",
+      "read_file(~/.pgpass)",
+      "read_file(~/.my.cnf)"
     ]
   }
 }
