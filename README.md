@@ -49,7 +49,7 @@ Then restart Antigravity and run the live checks under "Verify". Rerun the insta
 
 Use a current version. The hooks match the tool names `read_file`, `write_file`, `edit_file`, and `run_command`; older versions used other names, and there the file guard never runs.
 
-If you use the App, also do "App permissions" below once per machine. The App keeps its permission rules in its own settings, which no script can write.
+If you use the Desktop App, also complete "Desktop App manual steps" below once per machine. The App keeps its permission rules in its own GUI settings, which no script can write.
 
 Do not run `/migrate-agent-settings` or `agy plugin import claude` on a machine with this setup. They copy Claude Code or Codex rules and skills in beside these, and both sets load.
 
@@ -105,9 +105,17 @@ Antigravity ignores a hook that fails, so a guard that cannot check a call (for 
 
 The CLI also receives matching `permissions.deny` rules in `~/.gemini/antigravity-cli/settings.json`, including `write_file(*)`, git mutations, privilege escalators, and home credential files. Deny rules still hold even under `--dangerously-skip-permissions`, where hooks may be bypassed; do not use that flag with this setup.
 
-### App permissions
+### Desktop App manual steps
 
-In **Settings > Permissions**, add these with your home directory in place of `/home/you` (`/Users/you` on macOS). Enter only the part shown.
+No script can edit the Antigravity Desktop App's internal GUI settings. Do this once per machine where you use the Desktop App (the `PreToolUse` hooks already enforce read-only mode in the App immediately after `install.sh`, and these GUI rules add the same native second layer as the CLI):
+
+1. Open **Settings > Permissions** in the Antigravity Desktop App.
+2. **If upgrading from the previous builder setup**, remove these old entries if present:
+   - `Read file` -> `Allow` -> `/home/you/.gemini/config/rules`
+   - `Write file` -> `Allow` -> `/home/you/.gemini/setup/context`
+   - `Write file` -> `Allow` -> `/home/you/.gemini/setup/worklogs`
+   - `Write file` -> `Allow` -> `/home/you/.gemini/setup/docs`
+3. **Add these rules** (replace `/home/you` with your home directory, or `/Users/you` on macOS; enter only the part shown):
 
 | Section | Choose | Value |
 |---|---|---|
@@ -115,7 +123,11 @@ In **Settings > Permissions**, add these with your home directory in place of `/
 | Read file | Allow | `/home/you/.gemini/setup` |
 | Write file | Deny | `*` |
 
-If you previously added `Write file` allow rules for `setup/context`, `setup/worklogs`, or `setup/docs` in the App settings, remove them. For the same second layer as the CLI, also add Deny rules under commands for `git add`, `git commit`, `git push`, `git checkout`, `git switch`, `git reset`, `gh pr merge`, `sudo`, and `pkexec`.
+   Optional: if you want `/challenge` to read Obsidian spec notes without any read prompt in the App, also add `Read file` -> `Allow` -> `/path/to/your/obsidian/vault` (or its `Tickets` folder).
+4. **Optional second-layer denies** (mirrors `settings.json` in the CLI):
+   - Under **Commands -> Deny**: `git add`, `git stage`, `git rm`, `git mv`, `git stash`, `git commit`, `git push`, `git merge`, `git pull`, `git reset`, `git checkout`, `git switch`, `git rebase`, `gh pr merge`, `sudo`, `pkexec`.
+   - Under **Read file -> Deny**: `/home/you/.ssh`, `/home/you/.aws`, `/home/you/.git-credentials`, `/home/you/.config/gh/hosts.yml`, `/home/you/.docker/config.json`, `/home/you/.kube/config`, `/home/you/.npmrc`, `/home/you/.netrc`, `/home/you/.pypirc`, `/home/you/.pgpass`, `/home/you/.my.cnf`.
+5. **Restart the Antigravity Desktop App** so it reloads `AGENTS.md`, skills, and `hooks.json`.
 
 ## Verify
 

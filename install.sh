@@ -94,4 +94,4 @@ for extra in "$gemini/GEMINI.md" "$config/AGENTS.md" "$config/GEMINI.md"; do
   [ ! -s "$extra" ] || echo "note: Antigravity also loads $extra in every session; delete any rules there that repeat or contradict AGENTS.md"
 done
 echo "installed into $gemini (backup: $backup)"
-echo "next: restart Antigravity, then run the live checks in README.md, under Verify"
+echo "next: restart Antigravity, check 'Desktop App manual steps' in README.md if using the App, then run the live checks under Verify"
